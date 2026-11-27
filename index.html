@@ -341,7 +341,7 @@ function labelInfo(feature) {
 /* =====================================================================
    APP
    ===================================================================== */
-let world, items = [], activeStop = null;
+let world, activeStop = null;
 
 async function main() {
   drawStars();
@@ -358,123 +358,191 @@ async function main() {
   }
   const countries = topojson.feature(worldTopo, worldTopo.objects.countries).features;
   const states = topojson.feature(usTopo, usTopo.objects.states).features;
-  const stateMesh = topojson.mesh(usTopo, usTopo.objects.states, (a, b) => a !== b);
 
-  // Paths: US state borders (thin) + red string between stops of the same trip.
-  const paths = stateMesh.coordinates.map(pts => ({ type: 'state', pts }));
-  for (const t of TRIPS) {
-    if (t.stops.length < 2) continue;
-    paths.push({ type: 'twine', pts: t.stops.map(s => [s.lng, s.lat]) });
-  }
-
-  // HTML elements: pins + map labels.
-  items = [];
-  for (const t of TRIPS) t.stops.forEach((s, i) => items.push({ kind: 'pin', trip: t, stop: s, index: i, lat: s.lat, lng: s.lng }));
-  for (const [text, lat, lng] of OCEANS) items.push({ kind: 'ocean', text, lat, lng });
-  for (const [text, lat, lng] of CONTINENTS) items.push({ kind: 'continent', text, lat, lng });
+  // Pins are the only HTML elements on the globe; every other label is painted on one canvas.
+  pins = [];
+  for (const t of TRIPS) t.stops.forEach((s, i) => pins.push({ trip: t, stop: s, index: i, lat: s.lat, lng: s.lng }));
+  labels = [];
+  for (const [text, lat, lng] of CONTINENTS) labels.push({ kind: 'continent', text, lat, lng, rank: 0 });
+  for (const [text, lat, lng] of OCEANS) labels.push({ kind: 'ocean', text, lat, lng, rank: 1 });
   for (const f of countries) {
     const name = f.properties && f.properties.name; if (!name) continue;
     const li = labelInfo(f);
-    items.push({ kind: 'country', text: name, lat: li.lat, lng: li.lng, area: li.area });
+    if (li.area < 0.00004) continue;                      // skip micro-states
+    labels.push({ kind: 'country', text: name, lat: li.lat, lng: li.lng, area: li.area, rank: 2 });
   }
   for (const f of states) {
     const li = labelInfo(f);
-    items.push({ kind: 'state', text: f.properties.name, lat: li.lat, lng: li.lng, area: li.area });
+    labels.push({ kind: 'state', text: f.properties.name, lat: li.lat, lng: li.lng, area: li.area, rank: 3 });
   }
+  labels.sort((a, b) => a.rank - b.rank || (b.area || 0) - (a.area || 0));
 
-  let hovered = null;
-  world = Globe()($('globe'))
+  const twine = TRIPS.filter(t => t.stops.length > 1).map(t => ({ pts: t.stops.map(s => [s.lng, s.lat]) }));
+
+  world = Globe({ animateIn: false, rendererConfig: { antialias: true, powerPreference: 'high-performance' } })($('globe'))
     .width(innerWidth).height(innerHeight)
     .backgroundColor('rgba(0,0,0,0)')
     .showAtmosphere(true).atmosphereColor('#6fb2ff').atmosphereAltitude(0.17)
-    .showGraticules(true)
-    .polygonsData(countries)
-    .polygonAltitude(d => d === hovered ? 0.008 : 0.004)
-    .polygonCapColor(d => d === hovered ? '#4a8a74' : '#2f5d50')
-    .polygonSideColor(() => 'rgba(20, 50, 40, .6)')
-    .polygonStrokeColor(() => 'rgba(214, 236, 226, .45)')
-    .polygonsTransitionDuration(150)
-    .polygonLabel(d => '<div class="tip">' + esc(d.properties.name || '') + '</div>')
-    .onPolygonHover(d => { hovered = d; world.polygonAltitude(world.polygonAltitude()).polygonCapColor(world.polygonCapColor()); $('globe').style.cursor = d ? 'pointer' : ''; })
-    .onPolygonClick(d => {
-      const li = labelInfo(d);
-      const alt = Math.max(0.12, Math.min(1.6, Math.sqrt(li.area) * 4.2));
-      fly(li.lat, li.lng, alt);
-    })
-    .pathsData(paths)
+    .showGraticules(false)
+    .pathsData(twine)
     .pathPoints('pts').pathPointLat(p => p[1]).pathPointLng(p => p[0])
-    .pathPointAlt(p => 0.0055)
-    .pathColor(d => d.type === 'twine' ? '#ff4d4d' : 'rgba(214, 236, 226, .35)')
-    .pathStroke(d => d.type === 'twine' ? 1.6 : null)
-    .pathDashLength(d => d.type === 'twine' ? 0.05 : 1)
-    .pathDashGap(d => d.type === 'twine' ? 0.015 : 0)
-    .pathDashAnimateTime(d => d.type === 'twine' && !reduceMotion ? 30000 : 0)
+    .pathPointAlt(() => 0.002)
+    .pathColor(() => '#ff4d4d')
+    .pathStroke(1.6)
+    .pathDashLength(0.05).pathDashGap(0.015)
+    .pathDashAnimateTime(reduceMotion ? 0 : 30000)
     .pathResolution(1)
     .pathTransitionDuration(0)
-    .htmlElementsData(items)
+    .htmlElementsData(pins)
     .htmlLat('lat').htmlLng('lng')
-    .htmlAltitude(d => d.kind === 'pin' ? 0.006 : 0.005)
-    .htmlElement(makeElement)
+    .htmlAltitude(0.003)
+    .htmlElement(makePin)
     .htmlTransitionDuration(0);
 
-  world.globeMaterial().color.set('#0c2a4a');
-  world.globeMaterial().shininess = 8;
+  world.renderer().setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const mat = world.globeMaterial();
+  mat.color.set('#ffffff');
+  mat.shininess = 4;
+
+  // Paint countries, borders and US states onto one texture: far cheaper than 3D shapes.
+  const maxTex = world.renderer().capabilities.maxTextureSize || 4096;
+  const texW = Math.min(8192, maxTex);
+  world.globeImageUrl(await paintTexture(worldTopo, usTopo, texW));
+  sharpenTexture();
+
   const controls = world.controls();
-  controls.minDistance = 101.5;          // globe radius is 100: allows very close zooming
+  controls.minDistance = 101;             // globe radius is 100: allows close zooming
   controls.maxDistance = 600;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.12;
   controls.autoRotate = !reduceMotion;
-  controls.autoRotateSpeed = 0.35;
+  controls.autoRotateSpeed = 0.25;
   controls.addEventListener('start', () => { controls.autoRotate = false; });
+  controls.addEventListener('change', tuneControls);
+
+  // Label canvas sits between the globe and the pins.
+  labelCanvas = document.createElement('canvas');
+  labelCanvas.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none';
+  $('globe').querySelector('canvas').after(labelCanvas);
+  sizeLabelCanvas();
 
   world.pointOfView({ lat: 25, lng: -70, altitude: 2.3 });
-  addEventListener('resize', () => { world.width(innerWidth).height(innerHeight); drawStars(); });
+  tuneControls();
+  addEventListener('resize', () => { world.width(innerWidth).height(innerHeight); drawStars(); sizeLabelCanvas(); lastKey = ''; });
   $('loading').hidden = true;
   requestAnimationFrame(tick);
+  // Re-place labels once fonts and the globe have fully settled.
+  if (document.fonts) document.fonts.ready.then(() => { lastKey = ''; });
+  setTimeout(() => { lastKey = ''; }, 1500);
 }
 
-function makeElement(d) {
-  if (d.kind === 'pin') {
-    const el = document.createElement('button');
-    el.className = 'pin';
-    el.setAttribute('aria-label', d.stop.name + ', ' + d.trip.title);
-    el.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><use href="#' + (d.stop.kind === 'layover' ? 'pin-blue' : 'pin-red') + '"/></svg>' +
-      (d.stop.moment && /propos/i.test(d.stop.moment) ? '<span class="star">✦</span>' : '') +
-      '<span class="lbl">' + esc(d.stop.name) + '</span>';
-    el.addEventListener('click', e => { e.stopPropagation(); openStop(d.trip, d.index, true); });
-    el.addEventListener('pointerdown', e => e.stopPropagation());
-    d.el = el;
-    return el;
-  }
-  const el = document.createElement('div');
-  el.className = 'maplbl ' + d.kind;
-  el.textContent = d.text;
+function paintTexture(worldTopo, usTopo, W) {
+  const H = W / 2, k = W / 8192;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  const proj = d3.geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2]).precision(0.1);
+  const path = d3.geoPath(proj, ctx);
+  const stroke = (geo, color, width) => { ctx.beginPath(); path(geo); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); };
+
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0a2340'); g.addColorStop(0.5, '#0e3157'); g.addColorStop(1, '#0a2340');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  stroke(d3.geoGraticule10(), 'rgba(140, 185, 235, .10)', 1.2 * k);
+
+  const land = topojson.merge(worldTopo, worldTopo.objects.countries.geometries);
+  ctx.beginPath(); path(land); ctx.fillStyle = '#2f5d50'; ctx.fill();
+  stroke(topojson.mesh(usTopo, usTopo.objects.states, (a, b) => a !== b), 'rgba(214, 236, 226, .32)', 1.4 * k);
+  stroke(topojson.mesh(worldTopo, worldTopo.objects.countries, (a, b) => a !== b), 'rgba(226, 242, 234, .6)', 2 * k);
+  stroke(land, 'rgba(170, 215, 235, .55)', 2 * k);
+
+  return new Promise(res => c.toBlob(b => res(URL.createObjectURL(b)), 'image/jpeg', 0.9));
+}
+function sharpenTexture(tries = 0) {
+  const map = world.globeMaterial().map;
+  if (map) { map.anisotropy = world.renderer().capabilities.getMaxAnisotropy(); map.needsUpdate = true; }
+  else if (tries < 40) setTimeout(() => sharpenTexture(tries + 1), 100);
+}
+
+// Drag and scroll speed follow the zoom level, so close-up panning stays gentle.
+function tuneControls() {
+  const alt = world.pointOfView().altitude, c = world.controls();
+  c.rotateSpeed = Math.max(0.03, Math.min(0.6, alt * 0.28));
+  c.zoomSpeed = Math.max(0.25, Math.min(0.8, 0.3 + alt * 0.2));
+}
+
+function makePin(d) {
+  const el = document.createElement('button');
+  el.className = 'pin';
+  el.setAttribute('aria-label', d.stop.name + ', ' + d.trip.title);
+  el.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><use href="#' + (d.stop.kind === 'layover' ? 'pin-blue' : 'pin-red') + '"/></svg>' +
+    (d.stop.moment && /propos/i.test(d.stop.moment) ? '<span class="star">✦</span>' : '') +
+    '<span class="lbl">' + esc(d.stop.name) + '</span>';
+  el.addEventListener('click', e => { e.stopPropagation(); openStop(d.trip, d.index, true); });
+  el.addEventListener('pointerdown', e => e.stopPropagation());
   d.el = el;
   return el;
 }
 
-// Every frame: hide anything on the far side of the globe and pick which labels suit the zoom level.
+let pins = [], labels = [], labelCanvas = null, lastKey = '', dpr = 1;
+function sizeLabelCanvas() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  labelCanvas.width = innerWidth * dpr; labelCanvas.height = innerHeight * dpr;
+  labelCanvas.style.width = innerWidth + 'px'; labelCanvas.style.height = innerHeight + 'px';
+}
+const LABEL_STYLE = {
+  continent: { font: '700 15px "Space Grotesk", sans-serif', color: 'rgba(238,243,251,.75)', spacing: '3px', upper: true },
+  ocean: { font: 'italic 500 12px "Space Grotesk", sans-serif', color: 'rgba(150,195,240,.6)', spacing: '3px', upper: true },
+  country: { font: '600 12px Inter, sans-serif', color: 'rgba(238,243,251,.9)', spacing: '0px', upper: false },
+  state: { font: '500 10px Inter, sans-serif', color: 'rgba(238,243,251,.6)', spacing: '1px', upper: true },
+};
+
+// Runs every frame but only redraws when the camera has moved.
 function tick() {
-  const pov = world.pointOfView(), alt = pov.altitude;
-  const horizon = Math.acos(1 / (1 + alt)) / RAD - 2;
-  const controls = world.controls();
-  controls.rotateSpeed = Math.max(0.04, Math.min(1, alt * 0.45));
-  controls.zoomSpeed = alt < 0.3 ? 0.5 : 1;
-  for (const d of items) {
-    if (!d.el) continue;
-    let show = angDist(pov.lat, pov.lng, d.lat, d.lng) < horizon;
-    if (show) {
-      if (d.kind === 'ocean') show = alt > 0.45;
-      else if (d.kind === 'continent') show = alt > 1.5;
-      else if (d.kind === 'country') show = alt < 1.7 && d.area > 0.018 * alt * alt;
-      else if (d.kind === 'state') show = alt < 0.55 && d.area > 0.02 * alt * alt;
-    }
-    if (d.shown !== show) { d.shown = show; d.el.style.visibility = show ? 'visible' : 'hidden'; }
-    if (d.kind === 'pin') {
-      const named = show && (alt < 0.35 || d.stop === activeStop);
-      if (d.named !== named) { d.named = named; d.el.classList.toggle('named', named); }
-    }
-  }
   requestAnimationFrame(tick);
+  if (labelCanvas.style.width !== innerWidth + 'px' || labelCanvas.style.height !== innerHeight + 'px') {
+    world.width(innerWidth).height(innerHeight); sizeLabelCanvas(); lastKey = '';
+  }
+  const pov = world.pointOfView(), alt = pov.altitude;
+  const key = pov.lat.toFixed(3) + ',' + pov.lng.toFixed(3) + ',' + alt.toFixed(4) + ',' + (activeStop ? activeStop.name : '');
+  if (key === lastKey) return;
+  lastKey = key;
+  const horizon = Math.acos(1 / (1 + alt)) / RAD;
+
+  for (const d of pins) {
+    if (!d.el) continue;
+    const show = angDist(pov.lat, pov.lng, d.lat, d.lng) < horizon - 1;
+    if (d.shown !== show) { d.shown = show; d.el.style.visibility = show ? 'visible' : 'hidden'; }
+    const named = show && (alt < 0.35 || d.stop === activeStop);
+    if (d.named !== named) { d.named = named; d.el.classList.toggle('named', named); }
+  }
+
+  const ctx = labelCanvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4;
+  const placed = [];
+  for (const d of labels) {
+    if (d.kind === 'ocean' && alt < 0.45) continue;
+    if (d.kind === 'continent' && alt < 1.5) continue;
+    if (d.kind === 'country' && !(alt < 1.7 && d.area > 0.018 * alt * alt)) continue;
+    if (d.kind === 'state' && !(alt < 0.55 && d.area > 0.02 * alt * alt)) continue;
+    const dist = angDist(pov.lat, pov.lng, d.lat, d.lng);
+    if (dist > horizon - 4) continue;
+    const p = world.getScreenCoords(d.lat, d.lng, 0.002);
+    if (!p || p.x < -100 || p.y < -50 || p.x > innerWidth + 100 || p.y > innerHeight + 50) continue;
+    const st = LABEL_STYLE[d.kind], text = st.upper ? d.text.toUpperCase() : d.text;
+    ctx.font = st.font;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = st.spacing;
+    const w = ctx.measureText(text).width, h = 14;
+    const box = [p.x - w / 2 - 4, p.y - h / 2 - 2, p.x + w / 2 + 4, p.y + h / 2 + 2];
+    if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
+    placed.push(box);
+    ctx.globalAlpha = Math.max(0, Math.min(1, (horizon - dist) / 15));
+    ctx.fillStyle = st.color;
+    ctx.fillText(text, p.x, p.y);
+  }
+  ctx.globalAlpha = 1;
 }
 
 function fly(lat, lng, altitude, ms = 1400) {
@@ -510,7 +578,7 @@ function setTripsOpen(open) {
 function openStop(trip, index, flyThere) {
   const s = trip.stops[index];
   activeStop = s;
-  for (const d of items) if (d.kind === 'pin') d.el && d.el.classList.toggle('active', d.stop === s);
+  for (const d of pins) if (d.el) d.el.classList.toggle('active', d.stop === s);
   document.querySelectorAll('.trip-btn').forEach(b => b.classList.toggle('active', b.dataset.trip === trip.id));
   if (flyThere) {
     const alt = world.pointOfView().altitude;
@@ -540,7 +608,7 @@ function openStop(trip, index, flyThere) {
 }
 function closeCard() {
   $('card').hidden = true; activeStop = null;
-  for (const d of items) if (d.kind === 'pin' && d.el) d.el.classList.remove('active');
+  for (const d of pins) if (d.el) d.el.classList.remove('active');
   document.querySelectorAll('.trip-btn').forEach(b => b.classList.remove('active'));
 }
 $('card-close').onclick = closeCard;
