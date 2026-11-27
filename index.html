@@ -55,7 +55,7 @@
   .legend .twine-swatch { width: 18px; height: 0; border-top: 2px dashed var(--twine); flex: none; margin: 0 -2px; }
 
   /* Controls */
-  .controls { position: fixed; z-index: 5; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+  .controls { position: fixed; z-index: 5; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(140px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; padding: 6px; }
   .controls button { width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(255,255,255,.06); font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
   .controls button:hover { background: rgba(255,255,255,.14); }
 
@@ -122,7 +122,7 @@
     .legend { display: none; }
     .trips { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: 16px; left: 16px; width: auto; max-height: 50vh; }
     .card { left: calc(16px + env(safe-area-inset-left, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); width: auto; max-height: 62vh; }
-    .controls { bottom: auto; top: calc(130px + env(safe-area-inset-top, 0px)); }
+    .controls { left: auto; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: auto; top: calc(70px + env(safe-area-inset-top, 0px)); }
   }
   @media (prefers-reduced-motion: reduce) { .pin.active svg { animation: none; } }
 </style>
