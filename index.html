@@ -436,21 +436,61 @@ async function main() {
   setTimeout(() => { lastKey = ''; }, 1500);
 }
 
-function paintTexture(worldTopo, usTopo, W) {
+// Satellite colour (NASA Blue Marble) and an elevation map for relief shading.
+// If either fails to load, the map falls back to flat colours.
+const IMAGERY = {
+  color: 'https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg',
+  relief: 'https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-topology.png',
+};
+function loadImage(src) {
+  return new Promise(res => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => res(img);
+    img.onerror = () => res(null);
+    img.src = src;
+  });
+}
+
+async function paintTexture(worldTopo, usTopo, W) {
   const H = W / 2, k = W / 8192;
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const ctx = c.getContext('2d');
   const proj = d3.geoEquirectangular().scale(W / (2 * Math.PI)).translate([W / 2, H / 2]).precision(0.1);
   const path = d3.geoPath(proj, ctx);
   const stroke = (geo, color, width) => { ctx.beginPath(); path(geo); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); };
+  const land = topojson.merge(worldTopo, worldTopo.objects.countries.geometries);
+  const [colorImg, reliefImg] = await Promise.all([loadImage(IMAGERY.color), loadImage(IMAGERY.relief)]);
 
+  // Ocean: our deep blue, with gentle depth toward the poles.
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#0a2340'); g.addColorStop(0.5, '#0e3157'); g.addColorStop(1, '#0a2340');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   stroke(d3.geoGraticule10(), 'rgba(140, 185, 235, .10)', 1.2 * k);
 
-  const land = topojson.merge(worldTopo, worldTopo.objects.countries.geometries);
-  ctx.beginPath(); path(land); ctx.fillStyle = '#2f5d50'; ctx.fill();
+  // Land: satellite colour (forests, deserts, ice) clipped to the coastline, then relief.
+  ctx.save();
+  ctx.beginPath(); path(land); ctx.clip();
+  if (colorImg) {
+    ctx.drawImage(colorImg, 0, 0, W, H);
+    ctx.globalCompositeOperation = 'screen';          // brighten: Blue Marble is quite dark
+    ctx.globalAlpha = 0.75;
+    ctx.drawImage(colorImg, 0, 0, W, H);
+    ctx.globalCompositeOperation = 'soft-light';      // nudge it toward the site's green palette
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#3f7a66'; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  } else {
+    ctx.fillStyle = '#2f5d50'; ctx.fillRect(0, 0, W, H);
+  }
+  if (reliefImg) {
+    ctx.globalCompositeOperation = 'overlay';         // mountains lighter, lowlands deeper
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(reliefImg, 0, 0, W, H);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.restore();
   stroke(topojson.mesh(usTopo, usTopo.objects.states, (a, b) => a !== b), 'rgba(214, 236, 226, .32)', 1.4 * k);
   stroke(topojson.mesh(worldTopo, worldTopo.objects.countries, (a, b) => a !== b), 'rgba(226, 242, 234, .6)', 2 * k);
   stroke(land, 'rgba(170, 215, 235, .55)', 2 * k);
@@ -464,10 +504,12 @@ function sharpenTexture(tries = 0) {
 }
 
 // Drag and scroll speed follow the zoom level, so close-up panning stays gentle.
+// OrbitControls zooms by a fraction of the distance to the Earth's centre, so near the
+// surface each step must be much smaller to feel the same: scale it by altitude.
 function tuneControls() {
   const alt = world.pointOfView().altitude, c = world.controls();
-  c.rotateSpeed = Math.max(0.03, Math.min(0.6, alt * 0.28));
-  c.zoomSpeed = Math.max(0.25, Math.min(0.8, 0.3 + alt * 0.2));
+  c.rotateSpeed = Math.max(0.004, Math.min(0.6, alt * 0.28));
+  c.zoomSpeed = Math.max(0.02, Math.min(1.1, 1.6 * alt / (1 + alt)));
 }
 
 function makePin(d) {
@@ -493,7 +535,7 @@ const LABEL_STYLE = {
   continent: { font: '700 15px "Space Grotesk", sans-serif', color: 'rgba(238,243,251,.75)', spacing: '3px', upper: true },
   ocean: { font: 'italic 500 12px "Space Grotesk", sans-serif', color: 'rgba(150,195,240,.6)', spacing: '3px', upper: true },
   country: { font: '600 12px Inter, sans-serif', color: 'rgba(238,243,251,.9)', spacing: '0px', upper: false },
-  state: { font: '500 10px Inter, sans-serif', color: 'rgba(238,243,251,.6)', spacing: '1px', upper: true },
+  state: { font: '600 10px Inter, sans-serif', color: 'rgba(245,248,252,.85)', spacing: '1px', upper: true },
 };
 
 // Runs every frame but only redraws when the camera has moved.
@@ -503,7 +545,8 @@ function tick() {
     world.width(innerWidth).height(innerHeight); sizeLabelCanvas(); lastKey = '';
   }
   const pov = world.pointOfView(), alt = pov.altitude;
-  const key = pov.lat.toFixed(3) + ',' + pov.lng.toFixed(3) + ',' + alt.toFixed(4) + ',' + (activeStop ? activeStop.name : '');
+  tuneControls();
+  const key =pov.lat.toFixed(3) + ',' + pov.lng.toFixed(3) + ',' + alt.toFixed(4) + ',' + (activeStop ? activeStop.name : '');
   if (key === lastKey) return;
   lastKey = key;
   const horizon = Math.acos(1 / (1 + alt)) / RAD;
