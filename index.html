@@ -71,6 +71,7 @@
 
   /* Pins (HTML elements placed by globe.gl, centred on the point) */
   .pin { position: relative; width: 0; height: 0; border: 0; padding: 0; background: none; pointer-events: auto; }
+  .pin-in { position: absolute; left: 0; top: 0; width: 0; height: 0; }
   .pin svg { position: absolute; left: -12px; top: -32px; width: 24px; height: 32px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); transition: transform .15s; transform-origin: 50% 100%; }
   .pin:hover svg, .pin.active svg { transform: scale(1.25); }
   .pin.active svg { animation: bounce 1.2s ease-in-out infinite; }
@@ -401,14 +402,8 @@ async function main() {
 
   world.renderer().setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   const mat = world.globeMaterial();
-  mat.color.set('#ffffff');
+  mat.color.set('#0e3157');               // plain ocean until the map texture is ready
   mat.shininess = 4;
-
-  // Paint countries, borders and US states onto one texture: far cheaper than 3D shapes.
-  const maxTex = world.renderer().capabilities.maxTextureSize || 4096;
-  const texW = Math.min(8192, maxTex);
-  world.globeImageUrl(await paintTexture(worldTopo, usTopo, texW));
-  sharpenTexture();
 
   const controls = world.controls();
   controls.minDistance = 101;             // globe radius is 100: allows close zooming
@@ -434,6 +429,14 @@ async function main() {
   // Re-place labels once fonts and the globe have fully settled.
   if (document.fonts) document.fonts.ready.then(() => { lastKey = ''; });
   setTimeout(() => { lastKey = ''; }, 1500);
+
+  // Paint countries, borders and US states onto one texture: far cheaper than 3D shapes.
+  // Done after the globe is interactive so the page never waits on it.
+  const maxTex = world.renderer().capabilities.maxTextureSize || 4096;
+  const url = await paintTexture(worldTopo, usTopo, Math.min(8192, maxTex));
+  world.globeImageUrl(url);
+  mat.color.set('#ffffff');
+  sharpenTexture();
 }
 
 // Satellite colour (NASA Blue Marble) and an elevation map for relief shading.
@@ -516,9 +519,11 @@ function makePin(d) {
   const el = document.createElement('button');
   el.className = 'pin';
   el.setAttribute('aria-label', d.stop.name + ', ' + d.trip.title);
-  el.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><use href="#' + (d.stop.kind === 'layover' ? 'pin-blue' : 'pin-red') + '"/></svg>' +
+  el.innerHTML = '<span class="pin-in"><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#' + (d.stop.kind === 'layover' ? 'pin-blue' : 'pin-red') + '"/></svg>' +
     (d.stop.moment && /propos/i.test(d.stop.moment) ? '<span class="star">✦</span>' : '') +
-    '<span class="lbl">' + esc(d.stop.name) + '</span>';
+    '<span class="lbl">' + esc(d.stop.name) + '</span></span>';
+  d.inner = el.firstChild;
+  d.dx = d.dy = 0;
   el.addEventListener('click', e => { e.stopPropagation(); openStop(d.trip, d.index, true); });
   el.addEventListener('pointerdown', e => e.stopPropagation());
   d.el = el;
@@ -537,6 +542,45 @@ const LABEL_STYLE = {
   country: { font: '600 12px Inter, sans-serif', color: 'rgba(238,243,251,.9)', spacing: '0px', upper: false },
   state: { font: '600 10px Inter, sans-serif', color: 'rgba(245,248,252,.85)', spacing: '1px', upper: true },
 };
+
+// Pins closer than this on screen are tied to one spot and fanned out like balloons.
+const CLUSTER_PX = 22;
+function declutterPins() {
+  const vis = [];
+  for (const d of pins) {
+    d.group = null;
+    if (!d.shown) { setPinOffset(d, 0, 0); continue; }
+    const p = world.getScreenCoords(d.lat, d.lng, 0.003);
+    d.sx = p.x; d.sy = p.y; vis.push(d);
+  }
+  const strings = [];
+  for (const d of vis) {
+    if (d.group) continue;
+    const g = [d]; d.group = g;
+    for (let i = 0; i < g.length; i++) for (const e of vis) {
+      if (!e.group && Math.hypot(e.sx - g[i].sx, e.sy - g[i].sy) < CLUSTER_PX) { e.group = g; g.push(e); }
+    }
+    if (g.length === 1) { setPinOffset(d, 0, 0); continue; }
+    const ax = Math.round(g.reduce((s, x) => s + x.sx, 0) / g.length);
+    const ay = Math.round(g.reduce((s, x) => s + x.sy, 0) / g.length);
+    g.sort((a, b) => a.lng - b.lng || b.lat - a.lat);   // stable left-to-right order
+    const n = g.length, spread = Math.min(100, 26 * (n - 1)), len = 26 + 3 * n;
+    g.forEach((x, i) => {
+      const ang = (-spread / 2 + spread * i / (n - 1)) * RAD;
+      const tx = ax + Math.sin(ang) * len, ty = ay - Math.cos(ang) * len;
+      setPinOffset(x, tx - x.sx, ty - x.sy);
+      strings.push({ ax, ay, tx, ty });
+    });
+  }
+  return strings;
+}
+function setPinOffset(d, dx, dy) {
+  if (!d.inner) return;
+  dx = Math.round(dx); dy = Math.round(dy);
+  if (dx === d.dx && dy === d.dy) return;
+  d.dx = dx; d.dy = dy;
+  d.inner.style.transform = dx || dy ? 'translate(' + dx + 'px,' + dy + 'px)' : '';
+}
 
 // Runs every frame but only redraws when the camera has moved.
 function tick() {
@@ -558,10 +602,22 @@ function tick() {
     const named = show && (alt < 0.35 || d.stop === activeStop);
     if (d.named !== named) { d.named = named; d.el.classList.toggle('named', named); }
   }
+  const strings = declutterPins();
 
   const ctx = labelCanvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, innerWidth, innerHeight);
+  // Balloon strings for pins that are fanned out from a shared spot.
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 2;
+  ctx.strokeStyle = 'rgba(245, 236, 220, .9)'; ctx.lineWidth = 1.3; ctx.lineCap = 'round';
+  for (const s of strings) {
+    ctx.beginPath(); ctx.moveTo(s.ax, s.ay);
+    ctx.quadraticCurveTo(s.ax + (s.tx - s.ax) * 0.2, s.ay + (s.ty - s.ay) * 0.7, s.tx, s.ty);
+    ctx.stroke();
+  }
+  const knots = new Set(strings.map(s => s.ax + ',' + s.ay));
+  ctx.fillStyle = '#f5ecdc';
+  for (const k of knots) { const [x, y] = k.split(',').map(Number); ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4;
   const placed = [];
