@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Our Travels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: full-screen globe in deep space, floating glass panels on top. */
+  :root {
+    --space: #050913;
+    --space-2: #0b1530;
+    --ocean: #0c2a4a;
+    --land: #2f5d50;
+    --land-hover: #4a8a74;
+    --border: rgba(214, 236, 226, .45);
+    --glass: rgba(10, 18, 36, .78);
+    --glass-line: rgba(160, 190, 230, .18);
+    --text: #eef3fb;
+    --muted: #9fb0c9;
+    --pin-red: #e53935;
+    --pin-red-dark: #8e1b19;
+    --pin-blue: #2f7df6;
+    --pin-blue-dark: #163f86;
+    --twine: #ff4d4d;
+    --gold: #ffd479;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", -apple-system, "Segoe UI", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--space); color: var(--text); font-family: var(--font-body); }
+  body { background: radial-gradient(ellipse at 30% 20%, var(--space-2) 0%, var(--space) 60%); }
+  #stars { position: fixed; inset: 0; z-index: 0; }
+  #globe { position: fixed; inset: 0; z-index: 1; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  a { color: inherit; }
+
+  .glass { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+
+  /* Header */
+  .brand { position: fixed; z-index: 5; top: calc(16px + env(safe-area-inset-top, 0px)); left: calc(16px + env(safe-area-inset-left, 0px)); padding: 14px 18px; max-width: calc(100vw - 32px); }
+  .brand h1 { margin: 0; font-family: var(--font-display); font-size: clamp(1.3rem, 3vw, 1.8rem); letter-spacing: -.01em; line-height: 1.1; }
+  .brand h1 span { color: var(--twine); }
+  .brand p { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
+
+  /* Legend */
+  .legend { position: fixed; z-index: 5; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: .8rem; color: var(--muted); }
+  .legend div { display: flex; align-items: center; gap: 8px; }
+  .legend svg { width: 14px; height: 19px; flex: none; }
+  .legend .twine-swatch { width: 18px; height: 0; border-top: 2px dashed var(--twine); flex: none; margin: 0 -2px; }
+
+  /* Controls */
+  .controls { position: fixed; z-index: 5; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+  .controls button { width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(255,255,255,.06); font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
+  .controls button:hover { background: rgba(255,255,255,.14); }
+
+  /* Trip list */
+  .trips-toggle { position: fixed; z-index: 6; top: calc(16px + env(safe-area-inset-top, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); padding: 10px 14px; font-weight: 600; font-size: .9rem; border-radius: 12px; }
+  .trips { position: fixed; z-index: 5; top: calc(68px + env(safe-area-inset-top, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); width: 300px; max-width: calc(100vw - 32px); max-height: calc(100vh - 170px); overflow-y: auto; padding: 8px; }
+  .trips ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .trip-btn { width: 100%; text-align: left; background: none; border: 0; border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; align-items: baseline; }
+  .trip-btn:hover, .trip-btn.active { background: rgba(255,255,255,.07); }
+  .trip-btn .yr { grid-row: span 2; font-family: var(--font-display); font-weight: 700; color: var(--twine); font-variant-numeric: tabular-nums; }
+  .trip-btn .t { font-weight: 600; font-size: .92rem; }
+  .trip-btn .s { color: var(--muted); font-size: .8rem; }
+
+  /* Pins (HTML elements placed by globe.gl, centred on the point) */
+  .pin { position: relative; width: 0; height: 0; border: 0; padding: 0; background: none; pointer-events: auto; }
+  .pin svg { position: absolute; left: -12px; top: -32px; width: 24px; height: 32px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); transition: transform .15s; transform-origin: 50% 100%; }
+  .pin:hover svg, .pin.active svg { transform: scale(1.25); }
+  .pin.active svg { animation: bounce 1.2s ease-in-out infinite; }
+  @keyframes bounce { 50% { transform: scale(1.25) translateY(-4px); } }
+  .pin .lbl { position: absolute; left: 12px; top: -30px; white-space: nowrap; font-size: .75rem; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: rgba(5,9,19,.75); color: var(--text); pointer-events: none; opacity: 0; transition: opacity .2s; }
+  .pin.named .lbl, .pin:hover .lbl { opacity: 1; }
+  .pin .star { position: absolute; left: -5px; top: -44px; color: var(--gold); font-size: 12px; text-shadow: 0 0 6px var(--gold); pointer-events: none; }
+
+  /* Map labels */
+  .maplbl { pointer-events: none; white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+  .maplbl.ocean { font-family: var(--font-display); font-style: italic; font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; color: rgba(150, 195, 240, .55); }
+  .maplbl.continent { font-family: var(--font-display); font-weight: 700; font-size: .95rem; letter-spacing: .25em; text-transform: uppercase; color: rgba(238, 243, 251, .7); }
+  .maplbl.country { font-size: .72rem; font-weight: 600; color: rgba(238, 243, 251, .85); letter-spacing: .02em; }
+  .maplbl.state { font-size: .65rem; font-weight: 500; color: rgba(238, 243, 251, .6); letter-spacing: .08em; text-transform: uppercase; }
+
+  .tip { font: 600 .8rem var(--font-body); background: rgba(5,9,19,.85); padding: 4px 8px; border-radius: 6px; color: var(--text); }
+
+  /* Trip card */
+  .card { position: fixed; z-index: 8; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 380px; max-width: calc(100vw - 32px); max-height: calc(100vh - 120px); overflow-y: auto; padding: 20px 20px 18px; }
+  .card .close { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); font-size: 1.1rem; }
+  .card .close:hover { background: rgba(255,255,255,.16); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; padding-right: 36px; }
+  .chip { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--muted); }
+  .chip.red { color: #ff8a87; border-color: rgba(229,57,53,.5); }
+  .chip.blue { color: #8fb8ff; border-color: rgba(47,125,246,.5); }
+  .card h2 { margin: 0; font-family: var(--font-display); font-size: 1.7rem; line-height: 1.1; text-wrap: balance; }
+  .card .region { margin: 4px 0 0; color: var(--muted); }
+  .card .moment { margin: 12px 0 0; padding: 8px 12px; border-radius: 10px; background: rgba(255, 212, 121, .1); color: var(--gold); font-weight: 600; font-size: .9rem; }
+  .card dl { margin: 16px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: .9rem; }
+  .card dt { color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; padding-top: 2px; }
+  .card dd { margin: 0; }
+  .card .summary { margin: 14px 0 0; line-height: 1.55; font-size: .93rem; color: #d6deeb; }
+  .route { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--glass-line); }
+  .route h3 { margin: 0 0 8px; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+  .route ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .route li { display: flex; align-items: center; gap: 4px; }
+  .route li + li::before { content: ""; width: 12px; border-top: 2px dashed var(--twine); }
+  .route button { border: 1px solid var(--glass-line); background: rgba(255,255,255,.04); border-radius: 999px; padding: 4px 10px; font-size: .82rem; }
+  .route button:hover { background: rgba(255,255,255,.1); }
+  .route button.here { border-color: var(--twine); color: #ffb3b1; }
+  .album { margin-top: 18px; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px; border-radius: 12px; font-weight: 600; text-decoration: none; background: var(--text); color: var(--space); }
+  .album:hover { filter: brightness(.92); }
+  .album.missing { background: rgba(255,255,255,.06); color: var(--muted); cursor: default; }
+
+  .loading { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; color: var(--muted); font-family: var(--font-display); letter-spacing: .1em; }
+  .loading.err { color: #ff8a87; padding: 24px; text-align: center; letter-spacing: 0; font-family: var(--font-body); line-height: 1.5; }
+
+  @media (max-width: 700px) {
+    .legend { display: none; }
+    .trips { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: 16px; left: 16px; width: auto; max-height: 50vh; }
+    .card { left: calc(16px + env(safe-area-inset-left, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); width: auto; max-height: 62vh; }
+    .controls { bottom: auto; top: calc(130px + env(safe-area-inset-top, 0px)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .pin.active svg { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="globe"></div>
+
+<header class="brand glass">
+  <h1>Our Travels<span>.</span></h1>
+  <p id="subtitle"></p>
+</header>
+
+<button class="trips-toggle glass" id="trips-toggle" aria-expanded="true" aria-controls="trips">Trips</button>
+<nav class="trips glass" id="trips" aria-label="Trips"><ol id="trip-list"></ol></nav>
+
+<div class="legend glass" aria-label="Legend">
+  <div><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#pin-red"/></svg>Places we explored</div>
+  <div><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#pin-blue"/></svg>Airport layovers</div>
+  <div><span class="twine-swatch"></span>Stops on the same trip</div>
+</div>
+
+<div class="controls glass">
+  <button id="zoom-in" aria-label="Zoom in">+</button>
+  <button id="zoom-out" aria-label="Zoom out">−</button>
+  <button id="reset" aria-label="Show the whole world">⟲</button>
+</div>
+
+<article class="card glass" id="card" hidden aria-live="polite">
+  <button class="close" id="card-close" aria-label="Close">✕</button>
+  <div id="card-body"></div>
+</article>
+
+<div class="loading" id="loading">Loading the world…</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="pin-red" viewBox="0 0 24 32">
+      <path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#e53935" stroke="#8e1b19" stroke-width="1.2"/>
+      <circle cx="12" cy="11.5" r="4.4" fill="#fff"/>
+      <path d="M6 7.5a7 7 0 0 1 5-4" stroke="rgba(255,255,255,.55)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pin-blue" viewBox="0 0 24 32">
+      <path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#2f7df6" stroke="#163f86" stroke-width="1.2"/>
+      <circle cx="12" cy="11.5" r="4.4" fill="#fff"/>
+      <path d="M6 7.5a7 7 0 0 1 5-4" stroke="rgba(255,255,255,.55)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.27.2/dist/globe.gl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+/* =====================================================================
+   OUR TRIPS — add new trips here.
+   - Each trip has one or more stops. Stops on the same trip are joined
+     by red string, in the order listed.
+   - kind: 'visit' (red pin) or 'layover' (blue pin, airport only).
+   - album: paste the Google Photos share link between the quotes.
+   - moment: optional highlighted line on that stop's card.
+   ===================================================================== */
+const COUPLE = 'Caden & Ciara';
+const TRIPS = [
+  {
+    id: 'mountain-view', title: 'New Year in Mountain View', year: 2022, when: '2022 · over New Year',
+    who: 'Just the two of us',
+    summary: 'Our first trip together. We rented a little Airbnb in the Ozarks and rang in the new year, just us.',
+    album: '',
+    stops: [
+      { name: 'Mountain View', region: 'Arkansas, USA', lat: 35.8681, lng: -92.1171, kind: 'visit', moment: 'Our very first trip together' },
+    ],
+  },
+  {
+    id: 'buena-vista', title: 'Buena Vista with Ciara’s parents', year: 2023, when: '2023',
+    who: 'Ciara’s parents',
+    summary: 'A getaway to Buena Vista, Arkansas with Ciara’s parents.',
+    album: '',
+    // Approximate location: Buena Vista, Ouachita County. If you meant Bella Vista (NW Arkansas), use lat 36.4815, lng -94.2730.
+    stops: [
+      { name: 'Buena Vista', region: 'Arkansas, USA', lat: 33.7046, lng: -92.9224, kind: 'visit' },
+    ],
+  },
+  {
+    id: 'breckenridge', title: 'A week in Breckenridge', year: 2024, when: '2024 · one week',
+    who: 'Peyton & Amy',
+    summary: 'We drove up to Colorado with our friends Peyton and Amy and spent a week up in the mountains in Breckenridge.',
+    album: '',
+    stops: [
+      { name: 'Breckenridge', region: 'Colorado, USA', lat: 39.4817, lng: -106.0384, kind: 'visit' },
+    ],
+  },
+  {
+    id: 'disney', title: 'Disney World with the family', year: 2025, when: '2025',
+    who: 'Nate & Angie, and the siblings',
+    summary: 'Walt Disney World and Epcot with my immediate family. We came home with matching memories and tattoos.',
+    album: '',
+    stops: [
+      { name: 'Walt Disney World', region: 'Orlando, Florida, USA', lat: 28.4177, lng: -81.5812, kind: 'visit' },
+      { name: 'Epcot', region: 'Orlando, Florida, USA', lat: 28.3747, lng: -81.5494, kind: 'visit', moment: 'Where we got our tattoos' },
+    ],
+  },
+  {
+    id: 'mexico', title: 'Playa del Carmen & Cozumel', year: 2025, when: '2025',
+    who: 'Just the two of us',
+    summary: 'We stayed at a resort in Playa del Carmen and explored the town, then took the ferry to Cozumel and rented a car to drive around the island.',
+    album: '',
+    stops: [
+      { name: 'Playa del Carmen', region: 'Quintana Roo, Mexico', lat: 20.6296, lng: -87.0739, kind: 'visit', moment: 'Where Caden proposed to Ciara' },
+      { name: 'Cozumel', region: 'Quintana Roo, Mexico', lat: 20.5083, lng: -86.9458, kind: 'visit' },
+    ],
+  },
+  {
+    id: 'malakoff', title: 'Lake house in Malakoff', year: 2025, when: '2025',
+    who: 'Raenor & Alan, and Grandpa Finbar',
+    summary: 'A lake house stay in Malakoff, Texas with Ciara’s parents and her grandpa Finbar.',
+    album: '',
+    stops: [
+      { name: 'Malakoff', region: 'Texas, USA', lat: 32.1696, lng: -96.0125, kind: 'visit' },
+    ],
+  },
+  {
+    id: 'vegas', title: 'Las Vegas with friends', year: 2026, when: '2026',
+    who: 'Luke, Will, Rehanyn, Freddy & Ethan',
+    summary: 'A Vegas trip with the crew. We stayed at the LINQ on the Promenade, right in the middle of the Strip.',
+    album: '',
+    stops: [
+      { name: 'Las Vegas', region: 'Nevada, USA', lat: 36.1177, lng: -115.1703, kind: 'visit' },
+    ],
+  },
+  {
+    id: 'austin', title: 'Austin, just us', year: 2026, when: '2026',
+    who: 'Just the two of us',
+    summary: 'A solo trip for the two of us. We stayed in a tiny, very cool room at the citizenM hotel downtown.',
+    album: '',
+    stops: [
+      { name: 'Austin', region: 'Texas, USA', lat: 30.2665, lng: -97.7457, kind: 'visit' },
+    ],
+  },
+  {
+    id: 'south-africa', title: 'Three weeks in South Africa', year: 2026, when: '2026 · three weeks',
+    who: 'Ciara’s parents and her brother Luke',
+    summary: 'Three weeks based in Cape Town with Ciara’s parents and her brother Luke, with trips out to the coast, the mountains and the winelands.',
+    album: '',
+    stops: [
+      { name: 'Cape Town', region: 'Western Cape, South Africa', lat: -33.9249, lng: 18.4241, kind: 'visit' },
+      { name: 'Sea Point', region: 'Cape Town, South Africa', lat: -33.9180, lng: 18.3880, kind: 'visit' },
+      { name: 'Langebaan', region: 'Western Cape, South Africa', lat: -33.0928, lng: 18.0302, kind: 'visit' },
+      { name: 'Ceres', region: 'Western Cape, South Africa', lat: -33.3686, lng: 19.3103, kind: 'visit' },
+      { name: 'Stellenbosch', region: 'Western Cape, South Africa', lat: -33.9321, lng: 18.8602, kind: 'visit' },
+    ],
+  },
+];
+
+/* =====================================================================
+   MAP DATA — loaded from ./data first, then from the public CDN.
+   ===================================================================== */
+const DATA = {
+  world: ['data/countries-50m.json', 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-50m.json'],
+  us: ['data/states-10m.json', 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/states-10m.json'],
+};
+const OCEANS = [
+  ['North Pacific Ocean', 28, -150], ['South Pacific Ocean', -28, -125], ['Pacific Ocean', 5, 165],
+  ['North Atlantic Ocean', 32, -42], ['South Atlantic Ocean', -25, -15], ['Indian Ocean', -20, 78],
+  ['Southern Ocean', -62, 20], ['Arctic Ocean', 84, 0],
+];
+const CONTINENTS = [
+  ['North America', 48, -102], ['South America', -16, -60], ['Europe', 52, 18], ['Africa', 6, 20],
+  ['Asia', 46, 92], ['Australia', -24, 134], ['Antarctica', -80, 30],
+];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+async function loadJSON(urls) {
+  for (const u of urls) {
+    try { const r = await fetch(u); if (r.ok) return await r.json(); } catch {}
+  }
+  throw new Error('Could not load ' + urls[0]);
+}
+
+/* ---------- stars ---------- */
+function drawStars() {
+  const c = $('stars'), ctx = c.getContext('2d');
+  c.width = innerWidth; c.height = innerHeight;
+  let seed = 7;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < (c.width * c.height) / 2500; i++) {
+    ctx.globalAlpha = .2 + r() * .7;
+    ctx.fillStyle = r() < .1 ? '#ffe9c4' : '#dfe8ff';
+    ctx.beginPath(); ctx.arc(r() * c.width, r() * c.height, r() * 1.2 + .2, 0, 7); ctx.fill();
+  }
+}
+
+/* ---------- geometry helpers ---------- */
+const RAD = Math.PI / 180;
+function angDist(lat1, lng1, lat2, lng2) {
+  const a = Math.sin((lat2 - lat1) * RAD / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin((lng2 - lng1) * RAD / 2) ** 2;
+  return 2 * Math.asin(Math.min(1, Math.sqrt(a))) / RAD;
+}
+// Label point and size for a country: use its largest polygon so e.g. France sits in Europe.
+function labelInfo(feature) {
+  const g = feature.geometry;
+  let best = g, bestArea = d3.geoArea(feature);
+  if (g && g.type === 'MultiPolygon') {
+    bestArea = 0;
+    for (const coords of g.coordinates) {
+      const poly = { type: 'Polygon', coordinates: coords }, a = d3.geoArea(poly);
+      if (a > bestArea) { bestArea = a; best = poly; }
+    }
+  }
+  const [lng, lat] = d3.geoCentroid(best);
+  return { lat, lng, area: bestArea };
+}
+
+/* =====================================================================
+   APP
+   ===================================================================== */
+let world, items = [], activeStop = null;
+
+async function main() {
+  drawStars();
+  const totalStops = TRIPS.reduce((n, t) => n + t.stops.length, 0);
+  $('subtitle').textContent = COUPLE + ' · ' + TRIPS.length + ' trips · ' + totalStops + ' places';
+  buildTripList();
+
+  let worldTopo, usTopo;
+  try { [worldTopo, usTopo] = await Promise.all([loadJSON(DATA.world), loadJSON(DATA.us)]); }
+  catch (e) {
+    $('loading').classList.add('err');
+    $('loading').textContent = 'The map data could not be loaded. Check that the data folder was uploaded with the page, or that this device is online.';
+    return;
+  }
+  const countries = topojson.feature(worldTopo, worldTopo.objects.countries).features;
+  const states = topojson.feature(usTopo, usTopo.objects.states).features;
+  const stateMesh = topojson.mesh(usTopo, usTopo.objects.states, (a, b) => a !== b);
+
+  // Paths: US state borders (thin) + red string between stops of the same trip.
+  const paths = stateMesh.coordinates.map(pts => ({ type: 'state', pts }));
+  for (const t of TRIPS) {
+    if (t.stops.length < 2) continue;
+    paths.push({ type: 'twine', pts: t.stops.map(s => [s.lng, s.lat]) });
+  }
+
+  // HTML elements: pins + map labels.
+  items = [];
+  for (const t of TRIPS) t.stops.forEach((s, i) => items.push({ kind: 'pin', trip: t, stop: s, index: i, lat: s.lat, lng: s.lng }));
+  for (const [text, lat, lng] of OCEANS) items.push({ kind: 'ocean', text, lat, lng });
+  for (const [text, lat, lng] of CONTINENTS) items.push({ kind: 'continent', text, lat, lng });
+  for (const f of countries) {
+    const name = f.properties && f.properties.name; if (!name) continue;
+    const li = labelInfo(f);
+    items.push({ kind: 'country', text: name, lat: li.lat, lng: li.lng, area: li.area });
+  }
+  for (const f of states) {
+    const li = labelInfo(f);
+    items.push({ kind: 'state', text: f.properties.name, lat: li.lat, lng: li.lng, area: li.area });
+  }
+
+  let hovered = null;
+  world = Globe()($('globe'))
+    .width(innerWidth).height(innerHeight)
+    .backgroundColor('rgba(0,0,0,0)')
+    .showAtmosphere(true).atmosphereColor('#6fb2ff').atmosphereAltitude(0.17)
+    .showGraticules(true)
+    .polygonsData(countries)
+    .polygonAltitude(d => d === hovered ? 0.008 : 0.004)
+    .polygonCapColor(d => d === hovered ? '#4a8a74' : '#2f5d50')
+    .polygonSideColor(() => 'rgba(20, 50, 40, .6)')
+    .polygonStrokeColor(() => 'rgba(214, 236, 226, .45)')
+    .polygonsTransitionDuration(150)
+    .polygonLabel(d => '<div class="tip">' + esc(d.properties.name || '') + '</div>')
+    .onPolygonHover(d => { hovered = d; world.polygonAltitude(world.polygonAltitude()).polygonCapColor(world.polygonCapColor()); $('globe').style.cursor = d ? 'pointer' : ''; })
+    .onPolygonClick(d => {
+      const li = labelInfo(d);
+      const alt = Math.max(0.12, Math.min(1.6, Math.sqrt(li.area) * 4.2));
+      fly(li.lat, li.lng, alt);
+    })
+    .pathsData(paths)
+    .pathPoints('pts').pathPointLat(p => p[1]).pathPointLng(p => p[0])
+    .pathPointAlt(p => 0.0055)
+    .pathColor(d => d.type === 'twine' ? '#ff4d4d' : 'rgba(214, 236, 226, .35)')
+    .pathStroke(d => d.type === 'twine' ? 1.6 : null)
+    .pathDashLength(d => d.type === 'twine' ? 0.05 : 1)
+    .pathDashGap(d => d.type === 'twine' ? 0.015 : 0)
+    .pathDashAnimateTime(d => d.type === 'twine' && !reduceMotion ? 30000 : 0)
+    .pathResolution(1)
+    .pathTransitionDuration(0)
+    .htmlElementsData(items)
+    .htmlLat('lat').htmlLng('lng')
+    .htmlAltitude(d => d.kind === 'pin' ? 0.006 : 0.005)
+    .htmlElement(makeElement)
+    .htmlTransitionDuration(0);
+
+  world.globeMaterial().color.set('#0c2a4a');
+  world.globeMaterial().shininess = 8;
+  const controls = world.controls();
+  controls.minDistance = 101.5;          // globe radius is 100: allows very close zooming
+  controls.maxDistance = 600;
+  controls.autoRotate = !reduceMotion;
+  controls.autoRotateSpeed = 0.35;
+  controls.addEventListener('start', () => { controls.autoRotate = false; });
+
+  world.pointOfView({ lat: 25, lng: -70, altitude: 2.3 });
+  addEventListener('resize', () => { world.width(innerWidth).height(innerHeight); drawStars(); });
+  $('loading').hidden = true;
+  requestAnimationFrame(tick);
+}
+
+function makeElement(d) {
+  if (d.kind === 'pin') {
+    const el = document.createElement('button');
+    el.className = 'pin';
+    el.setAttribute('aria-label', d.stop.name + ', ' + d.trip.title);
+    el.innerHTML = '<svg viewBox="0 0 24 32" aria-hidden="true"><use href="#' + (d.stop.kind === 'layover' ? 'pin-blue' : 'pin-red') + '"/></svg>' +
+      (d.stop.moment && /propos/i.test(d.stop.moment) ? '<span class="star">✦</span>' : '') +
+      '<span class="lbl">' + esc(d.stop.name) + '</span>';
+    el.addEventListener('click', e => { e.stopPropagation(); openStop(d.trip, d.index, true); });
+    el.addEventListener('pointerdown', e => e.stopPropagation());
+    d.el = el;
+    return el;
+  }
+  const el = document.createElement('div');
+  el.className = 'maplbl ' + d.kind;
+  el.textContent = d.text;
+  d.el = el;
+  return el;
+}
+
+// Every frame: hide anything on the far side of the globe and pick which labels suit the zoom level.
+function tick() {
+  const pov = world.pointOfView(), alt = pov.altitude;
+  const horizon = Math.acos(1 / (1 + alt)) / RAD - 2;
+  const controls = world.controls();
+  controls.rotateSpeed = Math.max(0.04, Math.min(1, alt * 0.45));
+  controls.zoomSpeed = alt < 0.3 ? 0.5 : 1;
+  for (const d of items) {
+    if (!d.el) continue;
+    let show = angDist(pov.lat, pov.lng, d.lat, d.lng) < horizon;
+    if (show) {
+      if (d.kind === 'ocean') show = alt > 0.45;
+      else if (d.kind === 'continent') show = alt > 1.5;
+      else if (d.kind === 'country') show = alt < 1.7 && d.area > 0.018 * alt * alt;
+      else if (d.kind === 'state') show = alt < 0.55 && d.area > 0.02 * alt * alt;
+    }
+    if (d.shown !== show) { d.shown = show; d.el.style.visibility = show ? 'visible' : 'hidden'; }
+    if (d.kind === 'pin') {
+      const named = show && (alt < 0.35 || d.stop === activeStop);
+      if (d.named !== named) { d.named = named; d.el.classList.toggle('named', named); }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+function fly(lat, lng, altitude, ms = 1400) {
+  world.controls().autoRotate = false;
+  world.pointOfView({ lat, lng, altitude }, reduceMotion ? 0 : ms);
+}
+
+/* ---------- trip list ---------- */
+function buildTripList() {
+  const sorted = TRIPS.slice().sort((a, b) => b.year - a.year);
+  $('trip-list').innerHTML = sorted.map(t =>
+    '<li><button class="trip-btn" data-trip="' + esc(t.id) + '"><span class="yr">' + t.year + '</span><span class="t">' + esc(t.title) +
+    '</span><span class="s">' + esc(t.stops.map(s => s.name).join(' · ')) + '</span></button></li>').join('');
+  $('trip-list').addEventListener('click', e => {
+    const b = e.target.closest('.trip-btn'); if (!b || !world) return;
+    const t = TRIPS.find(x => x.id === b.dataset.trip);
+    openStop(t, 0, false);
+    // frame the whole trip
+    const lats = t.stops.map(s => s.lat), lngs = t.stops.map(s => s.lng);
+    const span = Math.max(Math.max(...lats) - Math.min(...lats), Math.max(...lngs) - Math.min(...lngs));
+    fly((Math.max(...lats) + Math.min(...lats)) / 2, (Math.max(...lngs) + Math.min(...lngs)) / 2, Math.max(0.12, Math.min(1.2, span / 18 + 0.1)));
+    if (innerWidth <= 700) setTripsOpen(false);
+  });
+  $('trips-toggle').onclick = () => setTripsOpen($('trips').hidden);
+  if (innerWidth <= 700) setTripsOpen(false);
+}
+function setTripsOpen(open) {
+  $('trips').hidden = !open;
+  $('trips-toggle').setAttribute('aria-expanded', String(open));
+}
+
+/* ---------- trip card ---------- */
+function openStop(trip, index, flyThere) {
+  const s = trip.stops[index];
+  activeStop = s;
+  for (const d of items) if (d.kind === 'pin') d.el && d.el.classList.toggle('active', d.stop === s);
+  document.querySelectorAll('.trip-btn').forEach(b => b.classList.toggle('active', b.dataset.trip === trip.id));
+  if (flyThere) {
+    const alt = world.pointOfView().altitude;
+    fly(s.lat, s.lng, Math.min(alt, trip.stops.length > 1 ? 0.25 : 0.45), 1100);
+  }
+  const multi = trip.stops.length > 1;
+  const layover = s.kind === 'layover';
+  let h = '<div class="chips"><span class="chip ' + (layover ? 'blue' : 'red') + '">' + (layover ? 'Airport layover' : 'Explored') + '</span>' +
+    '<span class="chip">' + esc(String(trip.year)) + '</span>' +
+    (multi ? '<span class="chip">Stop ' + (index + 1) + ' of ' + trip.stops.length + '</span>' : '') + '</div>';
+  h += '<h2>' + esc(s.name) + '</h2><p class="region">' + esc(s.region) + '</p>';
+  if (s.moment) h += '<p class="moment">✦ ' + esc(s.moment) + '</p>';
+  h += '<dl><dt>Trip</dt><dd>' + esc(trip.title) + (multi ? ' <span style="color:var(--muted)">(part of a larger trip)</span>' : '') + '</dd>' +
+       '<dt>When</dt><dd>' + esc(trip.when) + '</dd>' +
+       '<dt>With</dt><dd>' + esc(trip.who) + '</dd></dl>';
+  h += '<p class="summary">' + esc(layover ? 'Just passing through the airport on the way.' : trip.summary) + '</p>';
+  if (multi) {
+    h += '<div class="route"><h3>The whole trip</h3><ol>' + trip.stops.map((x, i) =>
+      '<li><button data-i="' + i + '" class="' + (i === index ? 'here' : '') + '">' + esc(x.name) + '</button></li>').join('') + '</ol></div>';
+  }
+  h += trip.album
+    ? '<a class="album" href="' + esc(trip.album) + '" target="_blank" rel="noopener">Open the photo album ↗</a>'
+    : '<span class="album missing">Photo album coming soon</span>';
+  $('card-body').innerHTML = h;
+  $('card-body').querySelectorAll('.route button').forEach(b => b.onclick = () => openStop(trip, Number(b.dataset.i), true));
+  $('card').hidden = false;
+}
+function closeCard() {
+  $('card').hidden = true; activeStop = null;
+  for (const d of items) if (d.kind === 'pin' && d.el) d.el.classList.remove('active');
+  document.querySelectorAll('.trip-btn').forEach(b => b.classList.remove('active'));
+}
+$('card-close').onclick = closeCard;
+addEventListener('keydown', e => { if (e.key === 'Escape') closeCard(); });
+
+/* ---------- zoom buttons ---------- */
+$('zoom-in').onclick = () => { const p = world.pointOfView(); fly(p.lat, p.lng, Math.max(0.02, p.altitude * 0.55), 500); };
+$('zoom-out').onclick = () => { const p = world.pointOfView(); fly(p.lat, p.lng, Math.min(5, p.altitude * 1.8), 500); };
+$('reset').onclick = () => { closeCard(); fly(25, -70, 2.3, 1200); };
+
+main();
+</script>
+</body>
+</html>
