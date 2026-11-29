@@ -55,7 +55,7 @@
   .legend .twine-swatch { width: 18px; height: 0; border-top: 2px dashed var(--twine); flex: none; margin: 0 -2px; }
 
   /* Controls */
-  .controls { position: fixed; z-index: 5; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(140px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+  .controls { position: fixed; z-index: 5; left: calc(16px + env(safe-area-inset-left, 0px)); bottom: calc(196px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; padding: 6px; }
   .controls button { width: 40px; height: 40px; border-radius: 10px; border: 0; background: rgba(255,255,255,.06); font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
   .controls button:hover { background: rgba(255,255,255,.14); }
 
@@ -66,6 +66,10 @@
   .trip-btn { width: 100%; text-align: left; background: none; border: 0; border-radius: 10px; padding: 10px 12px; display: grid; grid-template-columns: 44px 1fr; gap: 2px 10px; align-items: baseline; }
   .trip-btn:hover, .trip-btn.active { background: rgba(255,255,255,.07); }
   .trip-btn .yr { grid-row: span 2; font-family: var(--font-display); font-weight: 700; color: var(--twine); font-variant-numeric: tabular-nums; }
+  .trips .sec { padding: 12px 12px 4px; font-size: .7rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .trips .sec:first-child { padding-top: 6px; }
+  .trip-btn .yr.ciara { color: #f4f1ea; }
+  .trip-btn .yr.caden { color: #b98cff; }
   .trip-btn .t { font-weight: 600; font-size: .92rem; }
   .trip-btn .s { color: var(--muted); font-size: .8rem; }
 
@@ -96,6 +100,8 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; padding-right: 36px; }
   .chip { font-size: .72rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--glass-line); color: var(--muted); }
   .chip.red { color: #ff8a87; border-color: rgba(229,57,53,.5); }
+  .chip.ciara { color: #f4f1ea; border-color: rgba(244,241,234,.5); }
+  .chip.caden { color: #c9a6ff; border-color: rgba(142,77,236,.6); }
   .chip.blue { color: #8fb8ff; border-color: rgba(47,125,246,.5); }
   .card h2 { margin: 0; font-family: var(--font-display); font-size: 1.7rem; line-height: 1.1; text-wrap: balance; }
   .card .region { margin: 4px 0 0; color: var(--muted); }
@@ -108,7 +114,7 @@
   .route h3 { margin: 0 0 8px; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
   .route ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
   .route li { display: flex; align-items: center; gap: 4px; }
-  .route li + li::before { content: ""; width: 12px; border-top: 2px dashed var(--twine); }
+  .route li + li::before { content: ""; width: 12px; border-top: 2px dashed var(--route, var(--twine)); }
   .route button { border: 1px solid var(--glass-line); background: rgba(255,255,255,.04); border-radius: 999px; padding: 4px 10px; font-size: .82rem; }
   .route button:hover { background: rgba(255,255,255,.1); }
   .route button.here { border-color: var(--twine); color: #ffb3b1; }
@@ -143,6 +149,8 @@
 <div class="legend glass" aria-label="Legend">
   <div><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#pin-red"/></svg>Places we explored</div>
   <div><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#pin-blue"/></svg>Airport layovers</div>
+  <div><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#pin-white"/></svg>Only Ciara</div>
+  <div><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#pin-purple"/></svg>Only Caden</div>
   <div><span class="twine-swatch"></span>Stops on the same trip</div>
 </div>
 
@@ -168,6 +176,16 @@
     </symbol>
     <symbol id="pin-blue" viewBox="0 0 24 32">
       <path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#2f7df6" stroke="#163f86" stroke-width="1.2"/>
+      <circle cx="12" cy="11.5" r="4.4" fill="#fff"/>
+      <path d="M6 7.5a7 7 0 0 1 5-4" stroke="rgba(255,255,255,.55)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pin-white" viewBox="0 0 24 32">
+      <path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#f4f1ea" stroke="#7d7a74" stroke-width="1.2"/>
+      <circle cx="12" cy="11.5" r="4.4" fill="#5b5852"/>
+      <path d="M6 7.5a7 7 0 0 1 5-4" stroke="rgba(255,255,255,.9)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="pin-purple" viewBox="0 0 24 32">
+      <path d="M12 0C5.4 0 0 5.2 0 11.7 0 20.5 12 32 12 32s12-11.5 12-20.3C24 5.2 18.6 0 12 0z" fill="#8e4dec" stroke="#4b1f8a" stroke-width="1.2"/>
       <circle cx="12" cy="11.5" r="4.4" fill="#fff"/>
       <path d="M6 7.5a7 7 0 0 1 5-4" stroke="rgba(255,255,255,.55)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
     </symbol>
@@ -316,6 +334,65 @@ const TRIPS = [
   },
 ];
 
+/* Places only one of us has been. traveler: 'ciara' (white pins) or 'caden' (purple pins).
+   year/when can be filled in later; trips without a year sort to the end of their section. */
+const SOLO_TRIPS = [
+  // ---- Ciara ----
+  { id: 'c-ireland', traveler: 'ciara', title: 'Ireland', year: null, when: '', who: '', summary: 'Ciara’s trip to Ireland: Cork and Dublin.', album: '',
+    stops: [
+      { name: 'Cork', region: 'County Cork, Ireland', lat: 51.8985, lng: -8.4756, kind: 'visit' },
+      { name: 'Dublin', region: 'Ireland', lat: 53.3498, lng: -6.2603, kind: 'visit' },
+    ] },
+  { id: 'c-london', traveler: 'ciara', title: 'London', year: null, when: '', who: '', summary: 'Ciara’s trip to London.', album: '',
+    stops: [{ name: 'London', region: 'England, United Kingdom', lat: 51.5074, lng: -0.1278, kind: 'visit' }] },
+  { id: 'c-miami', traveler: 'ciara', title: 'Miami', year: null, when: '', who: '', summary: 'Ciara’s trip to Miami.', album: '',
+    stops: [{ name: 'Miami', region: 'Florida, USA', lat: 25.7617, lng: -80.1918, kind: 'visit' }] },
+  { id: 'c-south-padre', traveler: 'ciara', title: 'South Padre Island', year: null, when: '', who: '', summary: 'Ciara’s trip to South Padre Island on the Texas Gulf Coast.', album: '',
+    stops: [{ name: 'South Padre Island', region: 'Texas, USA', lat: 26.1118, lng: -97.1681, kind: 'visit' }] },
+  { id: 'c-plett', traveler: 'ciara', title: 'Plettenberg Bay', year: null, when: '', who: '', summary: 'Ciara’s visit to Plettenberg Bay on the Garden Route.', album: '',
+    stops: [{ name: 'Plettenberg Bay', region: 'Western Cape, South Africa', lat: -34.0527, lng: 23.3716, kind: 'visit' }] },
+  { id: 'c-pretoria', traveler: 'ciara', title: 'Pretoria', year: null, when: '', who: '', summary: 'Ciara’s visit to Pretoria.', album: '',
+    stops: [{ name: 'Pretoria', region: 'Gauteng, South Africa', lat: -25.7479, lng: 28.2293, kind: 'visit' }] },
+
+  // ---- Caden ----
+  { id: 'k-italy', traveler: 'caden', title: 'Italy', year: null, when: '', who: '', summary: 'Caden’s trip through Italy: Rome, Florence and Sorrento.', album: '',
+    stops: [
+      { name: 'Rome', region: 'Lazio, Italy', lat: 41.9028, lng: 12.4964, kind: 'visit' },
+      { name: 'Florence', region: 'Tuscany, Italy', lat: 43.7696, lng: 11.2558, kind: 'visit' },
+      { name: 'Sorrento', region: 'Campania, Italy', lat: 40.6263, lng: 14.3758, kind: 'visit' },
+    ] },
+  { id: 'k-greece', traveler: 'caden', title: 'Greece', year: null, when: '', who: '', summary: 'Caden’s trip to Greece: Athens and the monasteries of Meteora, by way of Frankfurt.', album: '',
+    stops: [
+      { name: 'Frankfurt', region: 'Frankfurt Airport, Germany', lat: 50.0379, lng: 8.5622, kind: 'layover' },
+      { name: 'Athens', region: 'Attica, Greece', lat: 37.9838, lng: 23.7275, kind: 'visit' },
+      { name: 'Meteora', region: 'Thessaly, Greece', lat: 39.7217, lng: 21.6306, kind: 'visit' },
+    ] },
+  { id: 'k-dr', traveler: 'caden', title: 'Dominican Republic', year: null, when: '', who: '', summary: 'Caden’s trip to the Dominican Republic.', album: '',
+    stops: [{ name: 'Santo Domingo', region: 'Dominican Republic', lat: 18.4861, lng: -69.9312, kind: 'visit' }] },
+  { id: 'k-puerto-aventuras', traveler: 'caden', title: 'Puerto Aventuras', year: null, when: '', who: '', summary: 'Caden’s trip to Puerto Aventuras on the Riviera Maya.', album: '',
+    stops: [{ name: 'Puerto Aventuras', region: 'Quintana Roo, Mexico', lat: 20.5000, lng: -87.2333, kind: 'visit' }] },
+  { id: 'k-seattle', traveler: 'caden', title: 'Seattle', year: null, when: '', who: '', summary: 'Caden’s trip to Seattle.', album: '',
+    stops: [{ name: 'Seattle', region: 'Washington, USA', lat: 47.6062, lng: -122.3321, kind: 'visit' }] },
+  { id: 'k-new-york', traveler: 'caden', title: 'New York', year: null, when: '', who: '', summary: 'Caden’s trip to New York City.', album: '',
+    stops: [{ name: 'New York', region: 'New York, USA', lat: 40.7128, lng: -74.0060, kind: 'visit' }] },
+  { id: 'k-aspen', traveler: 'caden', title: 'Aspen', year: null, when: '', who: '', summary: 'Caden’s trip to Aspen.', album: '',
+    stops: [{ name: 'Aspen', region: 'Colorado, USA', lat: 39.1911, lng: -106.8175, kind: 'visit' }] },
+  { id: 'k-new-orleans', traveler: 'caden', title: 'New Orleans', year: null, when: '', who: '', summary: 'Caden’s trip to New Orleans.', album: '',
+    stops: [{ name: 'New Orleans', region: 'Louisiana, USA', lat: 29.9511, lng: -90.0715, kind: 'visit' }] },
+  { id: 'k-nm-ski', traveler: 'caden', title: 'Skiing in New Mexico', year: null, when: '', who: '', summary: 'A ski trip in New Mexico. The pin is at Taos Ski Valley until the exact resort is filled in.', album: '',
+    stops: [{ name: 'New Mexico ski trip', region: 'New Mexico, USA', lat: 36.5960, lng: -105.4545, kind: 'visit' }] },
+];
+for (const t of TRIPS) t.traveler = t.traveler || 'both';
+const ALL_TRIPS = TRIPS.concat(SOLO_TRIPS);
+const TRAVELER = {
+  both: { label: 'Together', pin: null, twine: '#ff4d4d' },
+  ciara: { label: 'Just Ciara', pin: 'pin-white', twine: '#f4f1ea' },
+  caden: { label: 'Just Caden', pin: 'pin-purple', twine: '#a86bff' },
+};
+function pinSymbol(trip, stop) {
+  return TRAVELER[trip.traveler].pin || (stop.kind === 'layover' ? 'pin-blue' : 'pin-red');
+}
+
 /* =====================================================================
    MAP DATA — loaded from ./data first, then from the public CDN.
    ===================================================================== */
@@ -385,8 +462,8 @@ let world, activeStop = null;
 
 async function main() {
   drawStars();
-  const totalStops = TRIPS.reduce((n, t) => n + t.stops.length, 0);
-  $('subtitle').textContent = COUPLE + ' · ' + TRIPS.length + ' trips · ' + totalStops + ' places';
+  const totalStops = ALL_TRIPS.reduce((n, t) => n + t.stops.length, 0);
+  $('subtitle').textContent = COUPLE + ' · ' + TRIPS.length + ' trips together · ' + totalStops + ' places';
   buildTripList();
 
   let worldTopo, usTopo;
@@ -401,7 +478,7 @@ async function main() {
 
   // Pins are the only HTML elements on the globe; every other label is painted on one canvas.
   pins = [];
-  for (const t of TRIPS) t.stops.forEach((s, i) => pins.push({ trip: t, stop: s, index: i, lat: s.lat, lng: s.lng }));
+  for (const t of ALL_TRIPS) t.stops.forEach((s, i) => pins.push({ trip: t, stop: s, index: i, lat: s.lat, lng: s.lng }));
   labels = [];
   for (const [text, lat, lng] of CONTINENTS) labels.push({ kind: 'continent', text, lat, lng, rank: 0 });
   for (const [text, lat, lng] of OCEANS) labels.push({ kind: 'ocean', text, lat, lng, rank: 1 });
@@ -417,7 +494,7 @@ async function main() {
   }
   labels.sort((a, b) => a.rank - b.rank || (b.area || 0) - (a.area || 0));
 
-  const twine = TRIPS.filter(t => t.stops.length > 1).map(t => ({ pts: t.stops.map(s => [s.lng, s.lat]) }));
+  const twine = ALL_TRIPS.filter(t => t.stops.length > 1).map(t => ({ pts: t.stops.map(s => [s.lng, s.lat]), color: TRAVELER[t.traveler].twine }));
 
   world = Globe({ animateIn: false, rendererConfig: { antialias: true, powerPreference: 'high-performance' } })($('globe'))
     .width(innerWidth).height(innerHeight)
@@ -427,7 +504,7 @@ async function main() {
     .pathsData(twine)
     .pathPoints('pts').pathPointLat(p => p[1]).pathPointLng(p => p[0])
     .pathPointAlt(() => 0.002)
-    .pathColor(() => '#ff4d4d')
+    .pathColor(d => d.color)
     .pathStroke(1.6)
     .pathDashLength(0.05).pathDashGap(0.015)
     .pathDashAnimateTime(reduceMotion ? 0 : 30000)
@@ -558,7 +635,7 @@ function makePin(d) {
   const el = document.createElement('button');
   el.className = 'pin';
   el.setAttribute('aria-label', d.stop.name + ', ' + d.trip.title);
-  el.innerHTML = '<span class="pin-in"><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#' + (d.stop.kind === 'layover' ? 'pin-blue' : 'pin-red') + '"/></svg>' +
+  el.innerHTML = '<span class="pin-in"><svg viewBox="0 0 24 32" aria-hidden="true"><use href="#' + pinSymbol(d.trip, d.stop) + '"/></svg>' +
     (d.stop.moment && /propos/i.test(d.stop.moment) ? '<span class="star">✦</span>' : '') +
     '<span class="lbl">' + esc(d.stop.name) + '</span></span>';
   d.inner = el.firstChild;
@@ -690,13 +767,17 @@ function fly(lat, lng, altitude, ms = 1400) {
 
 /* ---------- trip list ---------- */
 function buildTripList() {
-  const sorted = TRIPS.slice().sort((a, b) => b.year - a.year);
-  $('trip-list').innerHTML = sorted.map(t =>
-    '<li><button class="trip-btn" data-trip="' + esc(t.id) + '"><span class="yr">' + t.year + '</span><span class="t">' + esc(t.title) +
-    '</span><span class="s">' + esc(t.stops.map(s => s.name).join(' · ')) + '</span></button></li>').join('');
+  const byYear = (a, b) => (b.year || 0) - (a.year || 0);
+  const row = t => '<li><button class="trip-btn" data-trip="' + esc(t.id) + '"><span class="yr ' + t.traveler + '">' + (t.year || '·') + '</span><span class="t">' + esc(t.title) +
+    '</span><span class="s">' + esc(t.stops.map(s => s.name).join(' · ')) + '</span></button></li>';
+  const section = (label, list) => list.length ? '<li class="sec">' + esc(label) + '</li>' + list.slice().sort(byYear).map(row).join('') : '';
+  $('trip-list').innerHTML =
+    section('Together', ALL_TRIPS.filter(t => t.traveler === 'both')) +
+    section('Only Ciara', ALL_TRIPS.filter(t => t.traveler === 'ciara')) +
+    section('Only Caden', ALL_TRIPS.filter(t => t.traveler === 'caden'));
   $('trip-list').addEventListener('click', e => {
     const b = e.target.closest('.trip-btn'); if (!b || !world) return;
-    const t = TRIPS.find(x => x.id === b.dataset.trip);
+    const t = ALL_TRIPS.find(x => x.id === b.dataset.trip);
     openStop(t, 0, false);
     // frame the whole trip
     const lats = t.stops.map(s => s.lat), lngs = t.stops.map(s => s.lng);
@@ -724,14 +805,17 @@ function openStop(trip, index, flyThere) {
   }
   const multi = trip.stops.length > 1;
   const layover = s.kind === 'layover';
-  let h = '<div class="chips"><span class="chip ' + (layover ? 'blue' : 'red') + '">' + (layover ? 'Airport layover' : 'Explored') + '</span>' +
-    '<span class="chip">' + esc(String(trip.year)) + '</span>' +
+  const solo = trip.traveler !== 'both';
+  let h = '<div class="chips">' +
+    (solo ? '<span class="chip ' + trip.traveler + '">' + TRAVELER[trip.traveler].label + '</span>' : '') +
+    '<span class="chip ' + (layover ? 'blue' : solo ? '' : 'red') + '">' + (layover ? 'Airport layover' : 'Explored') + '</span>' +
+    (trip.year ? '<span class="chip">' + esc(String(trip.year)) + '</span>' : '') +
     (multi ? '<span class="chip">Stop ' + (index + 1) + ' of ' + trip.stops.length + '</span>' : '') + '</div>';
   h += '<h2>' + esc(s.name) + '</h2><p class="region">' + esc(s.region) + '</p>';
   if (s.moment) h += '<p class="moment">✦ ' + esc(s.moment) + '</p>';
   h += '<dl><dt>Trip</dt><dd>' + esc(trip.title) + (multi ? ' <span style="color:var(--muted)">(part of a larger trip)</span>' : '') + '</dd>' +
-       '<dt>When</dt><dd>' + esc(trip.when) + '</dd>' +
-       '<dt>With</dt><dd>' + esc(trip.who) + '</dd></dl>';
+       (trip.when ? '<dt>When</dt><dd>' + esc(trip.when) + '</dd>' : '') +
+       (trip.who ? '<dt>With</dt><dd>' + esc(trip.who) + '</dd>' : '') + '</dl>';
   h += '<p class="summary">' + esc(layover ? 'Just passing through the airport on the way.' : trip.summary) + '</p>';
   if (multi) {
     h += '<div class="route"><h3>The whole trip</h3><ol>' + trip.stops.map((x, i) =>
@@ -741,6 +825,7 @@ function openStop(trip, index, flyThere) {
     ? '<a class="album" href="' + esc(trip.album) + '" target="_blank" rel="noopener">Open the photo album ↗</a>'
     : '<span class="album missing">Photo album coming soon</span>';
   $('card-body').innerHTML = h;
+  $('card-body').style.setProperty('--route', TRAVELER[trip.traveler].twine);
   $('card-body').querySelectorAll('.route button').forEach(b => b.onclick = () => openStop(trip, Number(b.dataset.i), true));
   $('card').hidden = false;
 }
